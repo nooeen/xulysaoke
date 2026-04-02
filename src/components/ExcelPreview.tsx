@@ -592,20 +592,6 @@ export default function ExcelPreview() {
                   </label>
                 </div>
 
-                <div className="option-group">
-                  <label>
-                    Top N tài khoản:
-                    <input
-                      type="number"
-                      value={topN}
-                      onChange={(e) => setTopN(Math.max(1, Number(e.target.value)))}
-                      min="1"
-                      max="100"
-                      className="text-input"
-                    />
-                  </label>
-                </div>
-
                 <button
                   className="action-btn analysis-btn"
                   onClick={() => setActiveTab('transactions')}
@@ -624,6 +610,23 @@ export default function ExcelPreview() {
             {/* ── GROUP: PHÂN TÍCH ── */}
             <div className="option-group-block analysis-group">
               <div className="option-group-title">Phân tích</div>
+
+              {/* ── TOP N ── */}
+              <div className="option-section">
+                <div className="option-group">
+                  <label>
+                    Top N tài khoản:
+                    <input
+                      type="number"
+                      value={topN}
+                      onChange={(e) => setTopN(Math.max(1, Number(e.target.value)))}
+                      min="1"
+                      max="100"
+                      className="text-input"
+                    />
+                  </label>
+                </div>
+              </div>
 
               {/* ── COLUMN MAPPING ── */}
               <div className="option-section">
