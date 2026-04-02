@@ -481,6 +481,70 @@
   background-color: #FFF3CD;
 }
 
+/* ── CLICKABLE ROWS ── */
+.analysis-table tbody tr.clickable-row {
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.analysis-table tbody tr.clickable-row:hover {
+  background-color: #E3F2FD;
+}
+
+.analysis-table tbody tr.clickable-row:hover td.row-header {
+  background-color: #BBDEFB;
+}
+
+.analysis-table tbody tr.clickable-row.top-row:hover {
+  background-color: #FFF3CD;
+}
+
+/* ── DRILL-DOWN NAV ── */
+.drilldown-nav {
+  margin-bottom: 10px;
+}
+
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  background-color: #f0f4ff;
+  color: #1976D2;
+  border: 1px solid #90CAF9;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.back-btn:hover {
+  background-color: #BBDEFB;
+  border-color: #1976D2;
+}
+
+.account-highlight {
+  font-family: monospace;
+  font-size: 17px;
+  color: #1565C0;
+  font-weight: 700;
+}
+
+.click-hint {
+  font-size: 12px;
+  color: #1976D2;
+  font-style: italic;
+}
+
+.debit-text {
+  color: #c62828;
+}
+
+.credit-text {
+  color: #2e7d32;
+}
+
 /* ── SCROLLBARS ── */
 .table-container::-webkit-scrollbar {
   width: 12px;

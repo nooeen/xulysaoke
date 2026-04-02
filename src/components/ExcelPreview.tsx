@@ -220,6 +220,7 @@ export default function ExcelPreview() {
   const [rowsToShow, setRowsToShow] = useState<number>(100);
   const [colsToShow, setColsToShow] = useState<number>(50);
   const [activeTab, setActiveTab] = useState<TabType>('preview');
+  const [selectedTopAccount, setSelectedTopAccount] = useState<AccountSummary | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Column mapping (user-editable)
@@ -368,6 +369,29 @@ export default function ExcelPreview() {
     }
     return filtered;
   }, [transactions, filterAccount, filterMinSent, filterMinReceived, filterAnchorDate]);
+
+  // Transactions for the selected top account drill-down (filtered by same analysis filters + counter account)
+  const topAccountTransactions = useMemo(() => {
+    if (!selectedTopAccount) return [];
+    let filtered = transactions;
+    if (filterAccount.trim()) {
+      filtered = filtered.filter(t => t.account === filterAccount.trim());
+    }
+    if (filterMinSent !== '') {
+      filtered = filtered.filter(t => t.debit >= parseFloat(filterMinSent));
+    }
+    if (filterMinReceived !== '') {
+      filtered = filtered.filter(t => t.credit >= parseFloat(filterMinReceived));
+    }
+    if (filterAnchorDate) {
+      const anchor = new Date(filterAnchorDate);
+      filtered = filtered.filter(t => {
+        const d = parseDate(t.dateTime);
+        return d ? d >= anchor : false;
+      });
+    }
+    return filtered.filter(t => (t.counterAccount || 'UNKNOWN') === selectedTopAccount.account);
+  }, [transactions, selectedTopAccount, filterAccount, filterMinSent, filterMinReceived, filterAnchorDate]);
 
   const visibleData = getVisibleData();
   const columnHeaders = getColumnHeaders();
@@ -634,19 +658,19 @@ export default function ExcelPreview() {
           <div className="tab-bar">
             <button
               className={`tab-btn ${activeTab === 'preview' ? 'active' : ''}`}
-              onClick={() => setActiveTab('preview')}
+              onClick={() => { setActiveTab('preview'); setSelectedTopAccount(null); }}
             >
               Xem trước dữ liệu
             </button>
             <button
               className={`tab-btn ${activeTab === 'transactions' ? 'active' : ''}`}
-              onClick={() => setActiveTab('transactions')}
+              onClick={() => { setActiveTab('transactions'); setSelectedTopAccount(null); }}
             >
               Giao dịch ({filteredTransactions.length})
             </button>
             <button
               className={`tab-btn ${activeTab === 'analysis' ? 'active' : ''}`}
-              onClick={() => setActiveTab('analysis')}
+              onClick={() => { setActiveTab('analysis'); setSelectedTopAccount(null); }}
             >
               Phân tích Top {topN}
             </button>
@@ -754,7 +778,7 @@ export default function ExcelPreview() {
         )}
 
         {/* ── TAB: ANALYSIS ── */}
-        {activeTab === 'analysis' && (
+        {activeTab === 'analysis' && !selectedTopAccount && (
           <div className="analysis-panel">
             <div className="analysis-header">
               <h2>
@@ -767,6 +791,7 @@ export default function ExcelPreview() {
               <p className="analysis-subtitle">
                 Tổng giao dịch phân tích: <strong>{transactions.length}</strong> &nbsp;|&nbsp;
                 Kết quả: <strong>{topNResult.length}</strong> tài khoản
+                &nbsp;—&nbsp;<span className="click-hint">Nhấn vào một hàng để xem giao dịch</span>
               </p>
             </div>
 
@@ -790,7 +815,12 @@ export default function ExcelPreview() {
                   </thead>
                   <tbody>
                     {topNResult.map((row, idx) => (
-                      <tr key={row.account} className={idx === 0 ? 'top-row' : ''}>
+                      <tr
+                        key={row.account}
+                        className={`clickable-row${idx === 0 ? ' top-row' : ''}`}
+                        onClick={() => setSelectedTopAccount(row)}
+                        title="Nhấn để xem giao dịch của tài khoản này"
+                      >
                         <td className="row-header">{idx + 1}</td>
                         <td className="account-cell">{row.account}</td>
                         <td>{row.name || '—'}</td>
@@ -798,6 +828,79 @@ export default function ExcelPreview() {
                         <td className="amount-col credit-cell">{formatCurrency(row.totalCredit)}</td>
                         <td className="amount-col total-cell">{formatCurrency(row.totalAmount)}</td>
                         <td className="count-col">{row.txnCount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── TAB: ANALYSIS DRILL-DOWN ── */}
+        {activeTab === 'analysis' && selectedTopAccount && (
+          <div className="analysis-panel">
+            <div className="analysis-header">
+              <div className="drilldown-nav">
+                <button
+                  className="back-btn"
+                  onClick={() => setSelectedTopAccount(null)}
+                >
+                  ← Quay lại Top {topN}
+                </button>
+              </div>
+              <h2>
+                Giao dịch với tài khoản&nbsp;
+                <span className="account-highlight">{selectedTopAccount.account}</span>
+                {selectedTopAccount.name && (
+                  <span className="filter-badge">{selectedTopAccount.name}</span>
+                )}
+              </h2>
+              <p className="analysis-subtitle">
+                Tổng tiền ra: <strong className="debit-text">{formatCurrency(selectedTopAccount.totalDebit)}</strong>
+                &nbsp;|&nbsp;
+                Tổng tiền vào: <strong className="credit-text">{formatCurrency(selectedTopAccount.totalCredit)}</strong>
+                &nbsp;|&nbsp;
+                Số giao dịch: <strong>{topAccountTransactions.length}</strong>
+              </p>
+            </div>
+
+            {topAccountTransactions.length === 0 ? (
+              <div className="empty-state">
+                <p>Không có giao dịch nào với tài khoản này.</p>
+              </div>
+            ) : (
+              <div className="table-container">
+                <table className="excel-table analysis-table">
+                  <thead>
+                    <tr>
+                      <th className="row-header">#</th>
+                      <th>Số tài khoản</th>
+                      <th>TK đối ứng</th>
+                      <th>Tên chủ TK đối ứng</th>
+                      <th>Ngân hàng đối ứng</th>
+                      <th>Ngày giờ</th>
+                      <th className="amount-col">Tiền vào (VND)</th>
+                      <th className="amount-col">Tiền ra (VND)</th>
+                      <th>Diễn giải</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {topAccountTransactions.map((t, idx) => (
+                      <tr key={idx}>
+                        <td className="row-header">{idx + 1}</td>
+                        <td className="account-cell">{t.account}</td>
+                        <td className="account-cell">{t.counterAccount || '—'}</td>
+                        <td>{t.counterName || '—'}</td>
+                        <td>{t.counterBank || '—'}</td>
+                        <td>{t.dateTime || '—'}</td>
+                        <td className="amount-col credit-cell">
+                          {t.credit > 0 ? formatCurrency(t.credit) : '—'}
+                        </td>
+                        <td className="amount-col debit-cell">
+                          {t.debit > 0 ? formatCurrency(t.debit) : '—'}
+                        </td>
+                        <td className="description-cell">{t.description || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
