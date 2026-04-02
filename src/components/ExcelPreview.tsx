@@ -431,221 +431,231 @@ export default function ExcelPreview() {
 
         {excelData && (
           <>
-            {/* Sheet selector */}
-            <div className="option-section">
-              <h3>Chọn trang tính</h3>
-              <select
-                value={selectedSheet}
-                onChange={(e) => setSelectedSheet(Number(e.target.value))}
-                className="sheet-select"
-              >
-                {excelData.sheets.map((sheet, index) => (
-                  <option key={index} value={index}>
-                    {sheet.name}
-                  </option>
-                ))}
-              </select>
-              <div className="sheet-info">
-                <p>Tổng số hàng: {totalRows}</p>
-                <p>Tổng số cột: {totalCols}</p>
-                <p>Giao dịch: {transactions.length}</p>
-                {autoDetectedHeaderRow && !headerRowStr && (
-                  <p>Hàng tiêu đề (tự động): {autoDetectedHeaderRow}</p>
-                )}
+            {/* ── GROUP: XEM TRƯỚC ── */}
+            <div className="option-group-block preview-group">
+              <div className="option-group-title">Xem trước</div>
+
+              {/* Sheet selector */}
+              <div className="option-section">
+                <h3>Chọn trang tính</h3>
+                <select
+                  value={selectedSheet}
+                  onChange={(e) => setSelectedSheet(Number(e.target.value))}
+                  className="sheet-select"
+                >
+                  {excelData.sheets.map((sheet, index) => (
+                    <option key={index} value={index}>
+                      {sheet.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="sheet-info">
+                  <p>Tổng số hàng: {totalRows}</p>
+                  <p>Tổng số cột: {totalCols}</p>
+                  <p>Giao dịch: {transactions.length}</p>
+                  {autoDetectedHeaderRow && !headerRowStr && (
+                    <p>Hàng tiêu đề (tự động): {autoDetectedHeaderRow}</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Display options */}
+              <div className="option-section">
+                <h3>Tùy chọn hiển thị</h3>
+                <div className="option-group">
+                  <label>
+                    Số hàng hiển thị:
+                    <input
+                      type="number"
+                      value={rowsToShow}
+                      onChange={(e) => setRowsToShow(Math.max(1, Number(e.target.value)))}
+                      min="1"
+                      max={totalRows}
+                    />
+                  </label>
+                </div>
+                <div className="option-group">
+                  <label>
+                    Số cột hiển thị:
+                    <input
+                      type="number"
+                      value={colsToShow}
+                      onChange={(e) => setColsToShow(Math.max(1, Number(e.target.value)))}
+                      min="1"
+                      max={totalCols}
+                    />
+                  </label>
+                </div>
+                <div className="display-info">
+                  <p>Đang hiển thị: {Math.min(rowsToShow, totalRows)} × {Math.min(colsToShow, totalCols)}</p>
+                </div>
+              </div>
+
+              {/* Quick actions */}
+              <div className="option-section">
+                <h3>Thao tác nhanh</h3>
+                <button
+                  onClick={() => { setRowsToShow(totalRows); setColsToShow(totalCols); }}
+                  className="action-btn"
+                >
+                  Hiển thị tất cả
+                </button>
+                <button
+                  onClick={() => { setRowsToShow(100); setColsToShow(50); }}
+                  className="action-btn"
+                >
+                  Đặt lại
+                </button>
+              </div>
+
+              {/* ── ANALYSIS FILTERS ── */}
+              <div className="option-section">
+                <h3>Bộ lọc giao dịch</h3>
+
+                <div className="option-group">
+                  <label>
+                    Số tài khoản nguồn:
+                    <input
+                      list="account-list"
+                      type="text"
+                      value={filterAccount}
+                      onChange={(e) => setFilterAccount(e.target.value)}
+                      placeholder="Để trống = tất cả"
+                      className="text-input"
+                    />
+                    <datalist id="account-list">
+                      {uniqueAccounts.map(acc => (
+                        <option key={acc} value={acc} />
+                      ))}
+                    </datalist>
+                  </label>
+                </div>
+
+                <div className="option-group">
+                  <label>
+                    Tiền ra tối thiểu (VND):
+                    <input
+                      type="number"
+                      value={filterMinSent}
+                      onChange={(e) => setFilterMinSent(e.target.value)}
+                      placeholder="Không giới hạn"
+                      min="0"
+                      className="text-input"
+                    />
+                  </label>
+                </div>
+
+                <div className="option-group">
+                  <label>
+                    Tiền vào tối thiểu (VND):
+                    <input
+                      type="number"
+                      value={filterMinReceived}
+                      onChange={(e) => setFilterMinReceived(e.target.value)}
+                      placeholder="Không giới hạn"
+                      min="0"
+                      className="text-input"
+                    />
+                  </label>
+                </div>
+
+                <div className="option-group">
+                  <label>
+                    Từ ngày:
+                    <input
+                      type="date"
+                      value={filterAnchorDate}
+                      onChange={(e) => setFilterAnchorDate(e.target.value)}
+                      className="text-input"
+                    />
+                  </label>
+                </div>
+
+                <div className="option-group">
+                  <label>
+                    Top N tài khoản:
+                    <input
+                      type="number"
+                      value={topN}
+                      onChange={(e) => setTopN(Math.max(1, Number(e.target.value)))}
+                      min="1"
+                      max="100"
+                      className="text-input"
+                    />
+                  </label>
+                </div>
+
+                <button
+                  className="action-btn analysis-btn"
+                  onClick={() => setActiveTab('transactions')}
+                >
+                  Xem danh sách giao dịch
+                </button>
+                <button
+                  className="action-btn analysis-btn"
+                  onClick={() => setActiveTab('analysis')}
+                >
+                  Xem phân tích Top {topN}
+                </button>
               </div>
             </div>
 
-            {/* ── COLUMN MAPPING ── */}
-            <div className="option-section">
-              <button
-                className="collapsible-header"
-                onClick={() => setColMappingOpen(o => !o)}
-                aria-expanded={colMappingOpen}
-              >
-                <span>Cấu hình cột dữ liệu</span>
-                <span className="chevron">{colMappingOpen ? '▲' : '▼'}</span>
-              </button>
+            {/* ── GROUP: PHÂN TÍCH ── */}
+            <div className="option-group-block analysis-group">
+              <div className="option-group-title">Phân tích</div>
 
-              {colMappingOpen && (
-                <div className="col-mapping-body">
-                  <p className="col-mapping-hint">
-                    Nhập số thứ tự cột (bắt đầu từ 0). Hàng tiêu đề sẽ được tự động phát hiện hoặc bạn có thể chỉ định bên dưới.
-                  </p>
+              {/* ── COLUMN MAPPING ── */}
+              <div className="option-section">
+                <button
+                  className="collapsible-header"
+                  onClick={() => setColMappingOpen(o => !o)}
+                  aria-expanded={colMappingOpen}
+                >
+                  <span>Cấu hình cột dữ liệu</span>
+                  <span className="chevron">{colMappingOpen ? '▲' : '▼'}</span>
+                </button>
 
-                  <div className="option-group">
-                    <label>
-                      Hàng tiêu đề (số hàng, bắt đầu từ 1):
-                      <input
-                        type="number"
-                        value={headerRowStr}
-                        onChange={(e) => setHeaderRowStr(e.target.value)}
-                        placeholder={autoDetectedHeaderRow ? `Tự động: ${autoDetectedHeaderRow}` : 'Tự động'}
-                        min="1"
-                        className="text-input"
-                      />
-                    </label>
-                  </div>
+                {colMappingOpen && (
+                  <div className="col-mapping-body">
+                    <p className="col-mapping-hint">
+                      Nhập số thứ tự cột (bắt đầu từ 0). Hàng tiêu đề sẽ được tự động phát hiện hoặc bạn có thể chỉ định bên dưới.
+                    </p>
 
-                  {(Object.keys(DEFAULT_COL_MAPPING) as Array<keyof ColMapping>).map(key => (
-                    <div className="option-group col-map-row" key={key}>
+                    <div className="option-group">
                       <label>
-                        <span className="col-map-label">{COL_LABELS[key]}</span>
+                        Hàng tiêu đề (số hàng, bắt đầu từ 1):
                         <input
                           type="number"
-                          value={colMappingStr[key]}
-                          onChange={(e) => handleColMappingChange(key, e.target.value)}
-                          min="0"
-                          className="text-input col-map-input"
+                          value={headerRowStr}
+                          onChange={(e) => setHeaderRowStr(e.target.value)}
+                          placeholder={autoDetectedHeaderRow ? `Tự động: ${autoDetectedHeaderRow}` : 'Tự động'}
+                          min="1"
+                          className="text-input"
                         />
                       </label>
                     </div>
-                  ))}
 
-                  <button className="action-btn reset-btn" onClick={resetColMapping}>
-                    Đặt lại mặc định
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Display options */}
-            <div className="option-section">
-              <h3>Tùy chọn hiển thị</h3>
-              <div className="option-group">
-                <label>
-                  Số hàng hiển thị:
-                  <input
-                    type="number"
-                    value={rowsToShow}
-                    onChange={(e) => setRowsToShow(Math.max(1, Number(e.target.value)))}
-                    min="1"
-                    max={totalRows}
-                  />
-                </label>
-              </div>
-              <div className="option-group">
-                <label>
-                  Số cột hiển thị:
-                  <input
-                    type="number"
-                    value={colsToShow}
-                    onChange={(e) => setColsToShow(Math.max(1, Number(e.target.value)))}
-                    min="1"
-                    max={totalCols}
-                  />
-                </label>
-              </div>
-              <div className="display-info">
-                <p>Đang hiển thị: {Math.min(rowsToShow, totalRows)} × {Math.min(colsToShow, totalCols)}</p>
-              </div>
-            </div>
-
-            {/* Quick actions */}
-            <div className="option-section">
-              <h3>Thao tác nhanh</h3>
-              <button
-                onClick={() => { setRowsToShow(totalRows); setColsToShow(totalCols); }}
-                className="action-btn"
-              >
-                Hiển thị tất cả
-              </button>
-              <button
-                onClick={() => { setRowsToShow(100); setColsToShow(50); }}
-                className="action-btn"
-              >
-                Đặt lại
-              </button>
-            </div>
-
-            {/* ── ANALYSIS FILTERS ── */}
-            <div className="option-section">
-              <h3>Bộ lọc giao dịch</h3>
-
-              <div className="option-group">
-                <label>
-                  Số tài khoản nguồn:
-                  <input
-                    list="account-list"
-                    type="text"
-                    value={filterAccount}
-                    onChange={(e) => setFilterAccount(e.target.value)}
-                    placeholder="Để trống = tất cả"
-                    className="text-input"
-                  />
-                  <datalist id="account-list">
-                    {uniqueAccounts.map(acc => (
-                      <option key={acc} value={acc} />
+                    {(Object.keys(DEFAULT_COL_MAPPING) as Array<keyof ColMapping>).map(key => (
+                      <div className="option-group col-map-row" key={key}>
+                        <label>
+                          <span className="col-map-label">{COL_LABELS[key]}</span>
+                          <input
+                            type="number"
+                            value={colMappingStr[key]}
+                            onChange={(e) => handleColMappingChange(key, e.target.value)}
+                            min="0"
+                            className="text-input col-map-input"
+                          />
+                        </label>
+                      </div>
                     ))}
-                  </datalist>
-                </label>
-              </div>
 
-              <div className="option-group">
-                <label>
-                  Tiền ra tối thiểu (VND):
-                  <input
-                    type="number"
-                    value={filterMinSent}
-                    onChange={(e) => setFilterMinSent(e.target.value)}
-                    placeholder="Không giới hạn"
-                    min="0"
-                    className="text-input"
-                  />
-                </label>
+                    <button className="action-btn reset-btn" onClick={resetColMapping}>
+                      Đặt lại mặc định
+                    </button>
+                  </div>
+                )}
               </div>
-
-              <div className="option-group">
-                <label>
-                  Tiền vào tối thiểu (VND):
-                  <input
-                    type="number"
-                    value={filterMinReceived}
-                    onChange={(e) => setFilterMinReceived(e.target.value)}
-                    placeholder="Không giới hạn"
-                    min="0"
-                    className="text-input"
-                  />
-                </label>
-              </div>
-
-              <div className="option-group">
-                <label>
-                  Từ ngày:
-                  <input
-                    type="date"
-                    value={filterAnchorDate}
-                    onChange={(e) => setFilterAnchorDate(e.target.value)}
-                    className="text-input"
-                  />
-                </label>
-              </div>
-
-              <div className="option-group">
-                <label>
-                  Top N tài khoản:
-                  <input
-                    type="number"
-                    value={topN}
-                    onChange={(e) => setTopN(Math.max(1, Number(e.target.value)))}
-                    min="1"
-                    max="100"
-                    className="text-input"
-                  />
-                </label>
-              </div>
-
-              <button
-                className="action-btn analysis-btn"
-                onClick={() => setActiveTab('transactions')}
-              >
-                Xem danh sách giao dịch
-              </button>
-              <button
-                className="action-btn analysis-btn"
-                onClick={() => setActiveTab('analysis')}
-              >
-                Xem phân tích Top {topN}
-              </button>
             </div>
           </>
         )}
