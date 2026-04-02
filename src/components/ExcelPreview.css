@@ -458,6 +458,15 @@
   font-weight: 700;
 }
 
+.analysis-table td.description-cell {
+  max-width: 320px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #555;
+  font-size: 12px;
+}
+
 .analysis-table tbody tr.top-row {
   background-color: #FFF8E1;
 }

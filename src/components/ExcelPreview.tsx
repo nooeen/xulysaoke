@@ -15,20 +15,12 @@ interface ExcelData {
 // Default bank statement column indices (0-based)
 const DEFAULT_COL_MAPPING = {
   ACCOUNT: 0,
-  VALUE_DATE: 1,
-  STMT_ENTRY_ID: 2,
-  BUT_TOAN: 3,
-  DEBIT: 4,
-  CREDIT: 5,
-  CURRENCY: 6,
-  DESCRIPTION: 7,
-  TXN_TYPE: 8,
-  COUNTER_ACCOUNT_TCB: 9,
-  COUNTER_NAME_TCB: 10,
-  COUNTER_ACCOUNT_OTHER: 11,
-  COUNTER_NAME_OTHER: 12,
-  COUNTER_BANK_OTHER: 13,
+  COUNTER_ACCOUNT: 9,
+  COUNTER_BANK: 13,
   DATETIME: 14,
+  CREDIT: 5,
+  DEBIT: 4,
+  DESCRIPTION: 7,
 };
 
 type ColMapping = typeof DEFAULT_COL_MAPPING;
@@ -36,43 +28,26 @@ type ColMapping = typeof DEFAULT_COL_MAPPING;
 // Human-readable labels for each column key
 const COL_LABELS: Record<keyof ColMapping, string> = {
   ACCOUNT: 'Số tài khoản',
-  VALUE_DATE: 'Ngày giá trị',
-  STMT_ENTRY_ID: 'STMT ENTRY ID',
-  BUT_TOAN: 'Bút toán',
-  DEBIT: 'Ghi nợ',
-  CREDIT: 'Ghi có',
-  CURRENCY: 'Loại tiền',
+  COUNTER_ACCOUNT: 'TK đối ứng',
+  COUNTER_BANK: 'Ngân hàng đối ứng',
+  DATETIME: 'Ngày giờ giao dịch',
+  CREDIT: 'Tiền vào (Ghi có)',
+  DEBIT: 'Tiền ra (Ghi nợ)',
   DESCRIPTION: 'Diễn giải',
-  TXN_TYPE: 'Loại giao dịch',
-  COUNTER_ACCOUNT_TCB: 'TK đối ứng (TCB)',
-  COUNTER_NAME_TCB: 'Tên TK đối ứng (TCB)',
-  COUNTER_ACCOUNT_OTHER: 'TK đối ứng (NH khác)',
-  COUNTER_NAME_OTHER: 'Khách hàng đối ứng (NH khác)',
-  COUNTER_BANK_OTHER: 'Ngân hàng đối ứng (NH khác)',
-  DATETIME: 'Date Time',
 };
 
 interface Transaction {
   account: string;
-  valueDate: string;
-  stmtEntryId: string;
-  butToan: string;
-  debit: number;
-  credit: number;
-  currency: string;
-  description: string;
-  txnType: string;
-  counterAccountTCB: string;
-  counterNameTCB: string;
-  counterAccountOther: string;
-  counterNameOther: string;
-  counterBankOther: string;
+  counterAccount: string;
+  counterBank: string;
   dateTime: string;
+  credit: number;
+  debit: number;
+  description: string;
 }
 
 interface AccountSummary {
   account: string;
-  name: string;
   totalDebit: number;
   totalCredit: number;
   totalAmount: number;
@@ -149,20 +124,12 @@ function parseTransactions(
 
     transactions.push({
       account,
-      valueDate: String(row[col.VALUE_DATE] ?? '').trim(),
-      stmtEntryId: String(row[col.STMT_ENTRY_ID] ?? '').trim(),
-      butToan: String(row[col.BUT_TOAN] ?? '').trim(),
-      debit: parseNumber(row[col.DEBIT]),
-      credit: parseNumber(row[col.CREDIT]),
-      currency: String(row[col.CURRENCY] ?? '').trim(),
-      description: String(row[col.DESCRIPTION] ?? '').trim(),
-      txnType: String(row[col.TXN_TYPE] ?? '').trim(),
-      counterAccountTCB: String(row[col.COUNTER_ACCOUNT_TCB] ?? '').trim(),
-      counterNameTCB: String(row[col.COUNTER_NAME_TCB] ?? '').trim(),
-      counterAccountOther: String(row[col.COUNTER_ACCOUNT_OTHER] ?? '').trim(),
-      counterNameOther: String(row[col.COUNTER_NAME_OTHER] ?? '').trim(),
-      counterBankOther: String(row[col.COUNTER_BANK_OTHER] ?? '').trim(),
+      counterAccount: String(row[col.COUNTER_ACCOUNT] ?? '').trim(),
+      counterBank: String(row[col.COUNTER_BANK] ?? '').trim(),
       dateTime: String(row[col.DATETIME] ?? '').trim(),
+      credit: parseNumber(row[col.CREDIT]),
+      debit: parseNumber(row[col.DEBIT]),
+      description: String(row[col.DESCRIPTION] ?? '').trim(),
     });
   }
   return { transactions, headerRow };
@@ -191,7 +158,7 @@ function getTopNAccounts(
   }
   if (filters.anchorDate !== null) {
     filtered = filtered.filter(t => {
-      const d = parseDate(t.valueDate) || parseDate(t.dateTime);
+      const d = parseDate(t.dateTime);
       if (!d) return false;
       return d >= filters.anchorDate!;
     });
@@ -200,13 +167,11 @@ function getTopNAccounts(
   const map = new Map<string, AccountSummary>();
 
   for (const t of filtered) {
-    const counterAccount = t.counterAccountTCB || t.counterAccountOther || 'UNKNOWN';
-    const counterName = t.counterNameTCB || t.counterNameOther || '';
+    const counterAccount = t.counterAccount || 'UNKNOWN';
 
     if (!map.has(counterAccount)) {
       map.set(counterAccount, {
         account: counterAccount,
-        name: counterName,
         totalDebit: 0,
         totalCredit: 0,
         totalAmount: 0,
@@ -218,7 +183,6 @@ function getTopNAccounts(
     entry.totalCredit += t.credit;
     entry.totalAmount += t.debit + t.credit;
     entry.txnCount += 1;
-    if (!entry.name && counterName) entry.name = counterName;
   }
 
   return Array.from(map.values())
@@ -226,7 +190,7 @@ function getTopNAccounts(
     .slice(0, n);
 }
 
-type TabType = 'preview' | 'analysis';
+type TabType = 'preview' | 'analysis' | 'transactions';
 
 // State for column mapping stored as strings (for controlled inputs)
 type ColMappingStr = Record<keyof ColMapping, string>;
@@ -375,6 +339,28 @@ export default function ExcelPreview() {
       anchorDate: filterAnchorDate ? new Date(filterAnchorDate) : null,
     });
   }, [transactions, topN, filterAccount, filterMinSent, filterMinReceived, filterAnchorDate]);
+
+  // Filtered transactions for transaction list tab
+  const filteredTransactions = useMemo(() => {
+    let filtered = transactions;
+    if (filterAccount.trim()) {
+      filtered = filtered.filter(t => t.account === filterAccount.trim());
+    }
+    if (filterMinSent !== '') {
+      filtered = filtered.filter(t => t.debit >= parseFloat(filterMinSent));
+    }
+    if (filterMinReceived !== '') {
+      filtered = filtered.filter(t => t.credit >= parseFloat(filterMinReceived));
+    }
+    if (filterAnchorDate) {
+      const anchor = new Date(filterAnchorDate);
+      filtered = filtered.filter(t => {
+        const d = parseDate(t.dateTime);
+        return d ? d >= anchor : false;
+      });
+    }
+    return filtered;
+  }, [transactions, filterAccount, filterMinSent, filterMinReceived, filterAnchorDate]);
 
   const visibleData = getVisibleData();
   const columnHeaders = getColumnHeaders();
@@ -542,7 +528,7 @@ export default function ExcelPreview() {
 
             {/* ── ANALYSIS FILTERS ── */}
             <div className="option-section">
-              <h3>Phân tích giao dịch</h3>
+              <h3>Bộ lọc giao dịch</h3>
 
               <div className="option-group">
                 <label>
@@ -565,7 +551,7 @@ export default function ExcelPreview() {
 
               <div className="option-group">
                 <label>
-                  Số tiền gửi tối thiểu (VND):
+                  Tiền ra tối thiểu (VND):
                   <input
                     type="number"
                     value={filterMinSent}
@@ -579,7 +565,7 @@ export default function ExcelPreview() {
 
               <div className="option-group">
                 <label>
-                  Số tiền nhận tối thiểu (VND):
+                  Tiền vào tối thiểu (VND):
                   <input
                     type="number"
                     value={filterMinReceived}
@@ -593,7 +579,7 @@ export default function ExcelPreview() {
 
               <div className="option-group">
                 <label>
-                  Từ ngày (mốc thời gian):
+                  Từ ngày:
                   <input
                     type="date"
                     value={filterAnchorDate}
@@ -619,9 +605,15 @@ export default function ExcelPreview() {
 
               <button
                 className="action-btn analysis-btn"
+                onClick={() => setActiveTab('transactions')}
+              >
+                Xem danh sách giao dịch
+              </button>
+              <button
+                className="action-btn analysis-btn"
                 onClick={() => setActiveTab('analysis')}
               >
-                Xem kết quả phân tích
+                Xem phân tích Top {topN}
               </button>
             </div>
           </>
@@ -638,6 +630,12 @@ export default function ExcelPreview() {
               onClick={() => setActiveTab('preview')}
             >
               Xem trước dữ liệu
+            </button>
+            <button
+              className={`tab-btn ${activeTab === 'transactions' ? 'active' : ''}`}
+              onClick={() => setActiveTab('transactions')}
+            >
+              Giao dịch ({filteredTransactions.length})
             </button>
             <button
               className={`tab-btn ${activeTab === 'analysis' ? 'active' : ''}`}
@@ -686,6 +684,66 @@ export default function ExcelPreview() {
           </div>
         )}
 
+        {/* ── TAB: TRANSACTIONS ── */}
+        {activeTab === 'transactions' && (
+          <div className="analysis-panel">
+            <div className="analysis-header">
+              <h2>
+                Danh sách giao dịch
+                {filterAccount && <span className="filter-badge">TK: {filterAccount}</span>}
+                {filterAnchorDate && <span className="filter-badge">Từ: {filterAnchorDate}</span>}
+                {filterMinSent && <span className="filter-badge">Ra ≥ {Number(filterMinSent).toLocaleString('vi-VN')}</span>}
+                {filterMinReceived && <span className="filter-badge">Vào ≥ {Number(filterMinReceived).toLocaleString('vi-VN')}</span>}
+              </h2>
+              <p className="analysis-subtitle">
+                Tổng giao dịch: <strong>{transactions.length}</strong> &nbsp;|&nbsp;
+                Kết quả lọc: <strong>{filteredTransactions.length}</strong> giao dịch
+              </p>
+            </div>
+
+            {filteredTransactions.length === 0 ? (
+              <div className="empty-state">
+                <p>Không có giao dịch phù hợp với bộ lọc hiện tại.</p>
+              </div>
+            ) : (
+              <div className="table-container">
+                <table className="excel-table analysis-table">
+                  <thead>
+                    <tr>
+                      <th className="row-header">#</th>
+                      <th>Số tài khoản</th>
+                      <th>TK đối ứng</th>
+                      <th>Ngân hàng đối ứng</th>
+                      <th>Ngày giờ</th>
+                      <th className="amount-col">Tiền vào (VND)</th>
+                      <th className="amount-col">Tiền ra (VND)</th>
+                      <th>Diễn giải</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredTransactions.map((t, idx) => (
+                      <tr key={idx}>
+                        <td className="row-header">{idx + 1}</td>
+                        <td className="account-cell">{t.account}</td>
+                        <td className="account-cell">{t.counterAccount || '—'}</td>
+                        <td>{t.counterBank || '—'}</td>
+                        <td>{t.dateTime || '—'}</td>
+                        <td className="amount-col credit-cell">
+                          {t.credit > 0 ? formatCurrency(t.credit) : '—'}
+                        </td>
+                        <td className="amount-col debit-cell">
+                          {t.debit > 0 ? formatCurrency(t.debit) : '—'}
+                        </td>
+                        <td className="description-cell">{t.description || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* ── TAB: ANALYSIS ── */}
         {activeTab === 'analysis' && (
           <div className="analysis-panel">
@@ -694,8 +752,8 @@ export default function ExcelPreview() {
                 Top {topN} tài khoản giao dịch nhiều nhất
                 {filterAccount && <span className="filter-badge">TK: {filterAccount}</span>}
                 {filterAnchorDate && <span className="filter-badge">Từ: {filterAnchorDate}</span>}
-                {filterMinSent && <span className="filter-badge">Gửi ≥ {Number(filterMinSent).toLocaleString('vi-VN')}</span>}
-                {filterMinReceived && <span className="filter-badge">Nhận ≥ {Number(filterMinReceived).toLocaleString('vi-VN')}</span>}
+                {filterMinSent && <span className="filter-badge">Ra ≥ {Number(filterMinSent).toLocaleString('vi-VN')}</span>}
+                {filterMinReceived && <span className="filter-badge">Vào ≥ {Number(filterMinReceived).toLocaleString('vi-VN')}</span>}
               </h2>
               <p className="analysis-subtitle">
                 Tổng giao dịch phân tích: <strong>{transactions.length}</strong> &nbsp;|&nbsp;
@@ -713,10 +771,9 @@ export default function ExcelPreview() {
                   <thead>
                     <tr>
                       <th className="row-header">#</th>
-                      <th>Tài khoản đối ứng</th>
-                      <th>Tên tài khoản</th>
-                      <th className="amount-col">Tổng ghi nợ (VND)</th>
-                      <th className="amount-col">Tổng ghi có (VND)</th>
+                      <th>TK đối ứng</th>
+                      <th className="amount-col">Tổng tiền ra (VND)</th>
+                      <th className="amount-col">Tổng tiền vào (VND)</th>
                       <th className="amount-col">Tổng giao dịch (VND)</th>
                       <th className="count-col">Số lần GD</th>
                     </tr>
@@ -726,7 +783,6 @@ export default function ExcelPreview() {
                       <tr key={row.account} className={idx === 0 ? 'top-row' : ''}>
                         <td className="row-header">{idx + 1}</td>
                         <td className="account-cell">{row.account}</td>
-                        <td>{row.name || '—'}</td>
                         <td className="amount-col debit-cell">{formatCurrency(row.totalDebit)}</td>
                         <td className="amount-col credit-cell">{formatCurrency(row.totalCredit)}</td>
                         <td className="amount-col total-cell">{formatCurrency(row.totalAmount)}</td>
