@@ -16,6 +16,7 @@ interface ExcelData {
 const DEFAULT_COL_MAPPING = {
   ACCOUNT: 0,
   COUNTER_ACCOUNT: 9,
+  COUNTER_NAME: 10,
   COUNTER_BANK: 13,
   DATETIME: 14,
   CREDIT: 5,
@@ -29,6 +30,7 @@ type ColMapping = typeof DEFAULT_COL_MAPPING;
 const COL_LABELS: Record<keyof ColMapping, string> = {
   ACCOUNT: 'Số tài khoản',
   COUNTER_ACCOUNT: 'TK đối ứng',
+  COUNTER_NAME: 'Tên chủ TK đối ứng',
   COUNTER_BANK: 'Ngân hàng đối ứng',
   DATETIME: 'Ngày giờ giao dịch',
   CREDIT: 'Tiền vào (Ghi có)',
@@ -39,6 +41,7 @@ const COL_LABELS: Record<keyof ColMapping, string> = {
 interface Transaction {
   account: string;
   counterAccount: string;
+  counterName: string;
   counterBank: string;
   dateTime: string;
   credit: number;
@@ -48,6 +51,7 @@ interface Transaction {
 
 interface AccountSummary {
   account: string;
+  name: string;
   totalDebit: number;
   totalCredit: number;
   totalAmount: number;
@@ -125,6 +129,7 @@ function parseTransactions(
     transactions.push({
       account,
       counterAccount: String(row[col.COUNTER_ACCOUNT] ?? '').trim(),
+      counterName: String(row[col.COUNTER_NAME] ?? '').trim(),
       counterBank: String(row[col.COUNTER_BANK] ?? '').trim(),
       dateTime: String(row[col.DATETIME] ?? '').trim(),
       credit: parseNumber(row[col.CREDIT]),
@@ -172,6 +177,7 @@ function getTopNAccounts(
     if (!map.has(counterAccount)) {
       map.set(counterAccount, {
         account: counterAccount,
+        name: t.counterName || '',
         totalDebit: 0,
         totalCredit: 0,
         totalAmount: 0,
@@ -183,6 +189,7 @@ function getTopNAccounts(
     entry.totalCredit += t.credit;
     entry.totalAmount += t.debit + t.credit;
     entry.txnCount += 1;
+    if (!entry.name && t.counterName) entry.name = t.counterName;
   }
 
   return Array.from(map.values())
@@ -713,6 +720,7 @@ export default function ExcelPreview() {
                       <th className="row-header">#</th>
                       <th>Số tài khoản</th>
                       <th>TK đối ứng</th>
+                      <th>Tên chủ TK đối ứng</th>
                       <th>Ngân hàng đối ứng</th>
                       <th>Ngày giờ</th>
                       <th className="amount-col">Tiền vào (VND)</th>
@@ -726,6 +734,7 @@ export default function ExcelPreview() {
                         <td className="row-header">{idx + 1}</td>
                         <td className="account-cell">{t.account}</td>
                         <td className="account-cell">{t.counterAccount || '—'}</td>
+                        <td>{t.counterName || '—'}</td>
                         <td>{t.counterBank || '—'}</td>
                         <td>{t.dateTime || '—'}</td>
                         <td className="amount-col credit-cell">
@@ -772,6 +781,7 @@ export default function ExcelPreview() {
                     <tr>
                       <th className="row-header">#</th>
                       <th>TK đối ứng</th>
+                      <th>Tên chủ TK đối ứng</th>
                       <th className="amount-col">Tổng tiền ra (VND)</th>
                       <th className="amount-col">Tổng tiền vào (VND)</th>
                       <th className="amount-col">Tổng giao dịch (VND)</th>
@@ -783,6 +793,7 @@ export default function ExcelPreview() {
                       <tr key={row.account} className={idx === 0 ? 'top-row' : ''}>
                         <td className="row-header">{idx + 1}</td>
                         <td className="account-cell">{row.account}</td>
+                        <td>{row.name || '—'}</td>
                         <td className="amount-col debit-cell">{formatCurrency(row.totalDebit)}</td>
                         <td className="amount-col credit-cell">{formatCurrency(row.totalCredit)}</td>
                         <td className="amount-col total-cell">{formatCurrency(row.totalAmount)}</td>
