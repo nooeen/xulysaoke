@@ -202,15 +202,37 @@ type TabType = 'preview' | 'analysis' | 'transactions';
 // State for column mapping stored as strings (for controlled inputs)
 type ColMappingStr = Record<keyof ColMapping, string>;
 
+/** Convert 0-based column index to Excel letter (0→A, 25→Z, 26→AA, …) */
+function colIndexToLetter(index: number): string {
+  let letter = '';
+  let n = index;
+  while (n >= 0) {
+    letter = String.fromCharCode(65 + (n % 26)) + letter;
+    n = Math.floor(n / 26) - 1;
+  }
+  return letter;
+}
+
+/** Convert Excel column letter to 0-based index (A→0, Z→25, AA→26, …) */
+function colLetterToIndex(letter: string): number {
+  const upper = letter.trim().toUpperCase();
+  if (!upper || !/^[A-Z]+$/.test(upper)) return 0;
+  let index = 0;
+  for (let i = 0; i < upper.length; i++) {
+    index = index * 26 + (upper.charCodeAt(i) - 64);
+  }
+  return index - 1;
+}
+
 function colMappingToStr(m: ColMapping): ColMappingStr {
   return Object.fromEntries(
-    Object.entries(m).map(([k, v]) => [k, String(v)])
+    Object.entries(m).map(([k, v]) => [k, colIndexToLetter(v as number)])
   ) as ColMappingStr;
 }
 
 function colMappingFromStr(m: ColMappingStr): ColMapping {
   return Object.fromEntries(
-    Object.entries(m).map(([k, v]) => [k, parseInt(v) >= 0 ? parseInt(v) : 0])
+    Object.entries(m).map(([k, v]) => [k, colLetterToIndex(v)])
   ) as ColMapping;
 }
 
@@ -227,7 +249,6 @@ export default function ExcelPreview() {
   const [colMappingStr, setColMappingStr] = useState<ColMappingStr>(
     colMappingToStr(DEFAULT_COL_MAPPING)
   );
-  const [colMappingOpen, setColMappingOpen] = useState<boolean>(false);
   // Header row override (-1 = auto-detect)
   const [headerRowStr, setHeaderRowStr] = useState<string>('');
 
@@ -606,55 +627,46 @@ export default function ExcelPreview() {
 
               {/* ── COLUMN MAPPING ── */}
               <div className="option-section">
-                <button
-                  className="collapsible-header"
-                  onClick={() => setColMappingOpen(o => !o)}
-                  aria-expanded={colMappingOpen}
-                >
-                  <span>Cấu hình cột dữ liệu</span>
-                  <span className="chevron">{colMappingOpen ? '▲' : '▼'}</span>
-                </button>
+                <h3>Cấu hình cột dữ liệu</h3>
 
-                {colMappingOpen && (
-                  <div className="col-mapping-body">
-                    <p className="col-mapping-hint">
-                      Nhập số thứ tự cột (bắt đầu từ 0). Hàng tiêu đề sẽ được tự động phát hiện hoặc bạn có thể chỉ định bên dưới.
-                    </p>
+                <div className="col-mapping-body">
+                  <p className="col-mapping-hint">
+                    Nhập ký hiệu cột (A, B, C, …). Hàng tiêu đề sẽ được tự động phát hiện hoặc bạn có thể chỉ định bên dưới.
+                  </p>
 
-                    <div className="option-group">
+                  <div className="option-group">
+                    <label>
+                      Hàng tiêu đề (số hàng, bắt đầu từ 1):
+                      <input
+                        type="number"
+                        value={headerRowStr}
+                        onChange={(e) => setHeaderRowStr(e.target.value)}
+                        placeholder={autoDetectedHeaderRow ? `Tự động: ${autoDetectedHeaderRow}` : 'Tự động'}
+                        min="1"
+                        className="text-input"
+                      />
+                    </label>
+                  </div>
+
+                  {(Object.keys(DEFAULT_COL_MAPPING) as Array<keyof ColMapping>).map(key => (
+                    <div className="option-group col-map-row" key={key}>
                       <label>
-                        Hàng tiêu đề (số hàng, bắt đầu từ 1):
+                        <span className="col-map-label">{COL_LABELS[key]}</span>
                         <input
-                          type="number"
-                          value={headerRowStr}
-                          onChange={(e) => setHeaderRowStr(e.target.value)}
-                          placeholder={autoDetectedHeaderRow ? `Tự động: ${autoDetectedHeaderRow}` : 'Tự động'}
-                          min="1"
-                          className="text-input"
+                          type="text"
+                          value={colMappingStr[key]}
+                          onChange={(e) => handleColMappingChange(key, e.target.value.toUpperCase())}
+                          placeholder="A"
+                          className="text-input col-map-input"
                         />
                       </label>
                     </div>
+                  ))}
 
-                    {(Object.keys(DEFAULT_COL_MAPPING) as Array<keyof ColMapping>).map(key => (
-                      <div className="option-group col-map-row" key={key}>
-                        <label>
-                          <span className="col-map-label">{COL_LABELS[key]}</span>
-                          <input
-                            type="number"
-                            value={colMappingStr[key]}
-                            onChange={(e) => handleColMappingChange(key, e.target.value)}
-                            min="0"
-                            className="text-input col-map-input"
-                          />
-                        </label>
-                      </div>
-                    ))}
-
-                    <button className="action-btn reset-btn" onClick={resetColMapping}>
-                      Đặt lại mặc định
-                    </button>
-                  </div>
-                )}
+                  <button className="action-btn reset-btn" onClick={resetColMapping}>
+                    Đặt lại mặc định
+                  </button>
+                </div>
               </div>
             </div>
           </>
