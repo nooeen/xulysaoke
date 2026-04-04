@@ -20,6 +20,9 @@ export default function TransactionsTab({
   filterMinSent,
   filterMinReceived,
 }: TransactionsTabProps) {
+  const totalCredit = filteredTransactions.reduce((sum, t) => sum + (t.credit || 0), 0);
+  const totalDebit = filteredTransactions.reduce((sum, t) => sum + (t.debit || 0), 0);
+
   return (
     <div className="analysis-panel">
       <div className="analysis-header">
@@ -36,7 +39,9 @@ export default function TransactionsTab({
         </h2>
         <p className="analysis-subtitle">
           Tổng giao dịch: <strong>{transactions.length}</strong> &nbsp;|&nbsp;
-          Kết quả lọc: <strong>{filteredTransactions.length}</strong> giao dịch
+          Kết quả lọc: <strong>{filteredTransactions.length}</strong> giao dịch &nbsp;|&nbsp;
+          Tiền vào: <strong className="credit-cell">{formatCurrency(totalCredit)}</strong> &nbsp;|&nbsp;
+          Tiền ra: <strong className="debit-cell">{formatCurrency(totalDebit)}</strong>
         </p>
       </div>
 
@@ -79,6 +84,20 @@ export default function TransactionsTab({
                 </tr>
               ))}
             </tbody>
+            <tfoot>
+              <tr className="totals-row">
+                <td className="row-header" colSpan={6} style={{ textAlign: 'right', fontWeight: 700 }}>
+                  Tổng cộng
+                </td>
+                <td className="amount-col credit-cell" style={{ fontWeight: 700 }}>
+                  {formatCurrency(totalCredit)}
+                </td>
+                <td className="amount-col debit-cell" style={{ fontWeight: 700 }}>
+                  {formatCurrency(totalDebit)}
+                </td>
+                <td />
+              </tr>
+            </tfoot>
           </table>
         </div>
       )}
