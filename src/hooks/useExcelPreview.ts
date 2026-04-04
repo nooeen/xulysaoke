@@ -21,7 +21,6 @@ import {
   getTopNAccounts,
   getVisibleData,
   getColumnHeaders,
-  parseDate,
 } from '../utils';
 
 export function useExcelPreview() {

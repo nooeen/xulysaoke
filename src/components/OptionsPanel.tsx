@@ -1,6 +1,6 @@
 // ── Left sidebar: file upload + all configuration controls ──
 
-import type { ExcelData, ColMapping, ColMappingStr, TabType } from '../types';
+import type { ExcelData, ColMapping, ColMappingStr } from '../types';
 import { DEFAULT_COL_MAPPING, COL_LABELS } from '../types';
 import type { ChangeEvent, RefObject } from 'react';
 
